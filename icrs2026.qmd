@@ -1,0 +1,158 @@
+---
+title: "icrs2026"
+format: html
+editor: visual
+---
+
+## Quarto
+
+Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+
+## Running Code
+
+When you click the **Render** button a document will be generated that includes both content and the output of embedded code. You can embed code like this:
+
+```{r}
+1 + 1
+```
+
+You can add options to executable code like this
+
+```{r}
+#| echo: false
+2 * 2
+```
+
+The `echo: false` option disables the printing of code (only output is displayed).
+
+```{r Libraries, include=FALSE}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(cowplot)
+library(grid)
+library(patchwork)
+library(ggthemes)
+#library(extrafont)
+library(grid)
+library(ggthemes)
+library(viridis)
+#library(extrafont)
+library(tidyverse)
+library(ncrmp.benthics.analysis)
+library(ggplot2)
+library(cowplot)
+library(gridExtra)
+library(egg)
+library(mgcv)
+library(here)
+```
+
+
+```{r User Input, include=FALSE}
+
+# Pick Region and Year
+
+select_year <- 2023
+year_short <- select_year %% 100
+size_bins_years <-  c(  2014, 2018, 2024 )
+select_project <- "NCRMP_DRM"
+year_start = 2014
+```
+
+```{r, region benthic cover}
+NCRMP_FGBNMS_2013_24_cover_region
+NCRMP_FLK_2014_24_cover_region
+NCRMP_PRICO_2014_23_cover_region
+NCRMP_SEFCRI_2014_24_cover_region
+NCRMP_STTSTJ_2013_23_cover_region
+NCRMP_STX_2015_23_cover_region
+NCRMP_Tort_2014_24_cover_region
+
+  ramicrusta_plot <- NCRMP_STTSTJ_2013_23_cover_region %>%
+    dplyr::filter(cover_group == "RAMICRUSTA SPP.") %>%
+    # No t-test applied, mirroring the Soft Corals logic
+    mutate(
+      YEAR = as.factor(as.character(YEAR)),
+      facet_label = "Ramicrusta spp.",
+      Type = "Ramicrusta spp.")
+
+  
+     # Combine coral and macroalgae plots into one dataset
+  combined_plot <- combined_plot %>%
+    ggplot(aes(x = YEAR, y = avCvr,
+               group = Type,
+               color = Type   # Color by cover type (Coral or Macroalgae
+              )) +
+    geom_point(size = 2) +
+    geom_line(linewidth = 1) +
+    geom_errorbar(aes(
+      ymin = avCvr - SE,
+      ymax = avCvr + SE
+    ), width = .1) +
+    # geom_text(aes(label = Label),
+    #           vjust = -1,
+    #           size = 5,
+    #           color = "black",
+    #           fontface = "bold",
+    #           check_overlap = TRUE) +
+    labs(x = "Year",
+         y = "Cover (%)",
+         title = full_name(region)) +
+    scale_x_discrete( breaks = seq(year_start, samp_year, by = 2))+
+       scale_color_manual(
+      # Updated values to include a color for 'Ramicrusta spp.'
+      values = c('Hard Corals' = '#FF7F50',
+                 'Macroalgae' = '#26BA41',
+                 'Soft Corals' = 'darkorchid',
+                 'Ramicrusta spp.' = 'darkgoldenrod'), # NEW COLOR ADDED
+      labels = c('Hard Corals', 'Macroalgae', 'Soft Corals', 'Ramicrusta spp.')
+    ) +
+    theme_Publication(base_size = 20) +
+   theme(
+    strip.text = element_text(face = "bold", size = 18),
+    legend.position = "bottom",
+    legend.direction = "horizontal",
+    legend.key.size = unit(1.2, "cm"),
+    legend.margin = margin(0, 0, 0, 0, "cm"), 
+    legend.text = element_text(size = 18),
+    legend.background = element_blank(),
+    legend.title = element_blank()
+  ) +
+      # Improve legend for color
+  guides(color = guide_legend(override.aes = list(size = 4))) 
+
+  #Conditional statement for the fact that tortugas only has a 2021 suvey year
+if(region == "Tortugas"){ 
+  combined_plot <- combined_plot +
+      scale_x_discrete(breaks = c(2014,2016,2018, 2021,2022,2024))
+      }
+  
+  return(combined_plot)
+  
+}
+
+stx_plot <-cover_plot("STX", select_year)
+ggsave("stx_plot.png", plot = flk_plot, width = 10, height = 7, dpi = 300)
+
+```
+
+
+```{r, practice}
+# Define the years you are interested in
+target_years <- c(2022, 2023, 2024)
+
+# Use dplyr to filter and find the distinct combinations of YEAR and STRAT
+strat_by_year_table <- NCRMP_DRM_Tort_2014_24_invert_den_site %>%
+  # 1. Filter rows for the target years
+  filter(YEAR %in% target_years) %>%
+  # 2. Select only the distinct combinations of YEAR and STRAT
+  distinct(YEAR, STRAT) %>%
+  # 3. (Optional but helpful) Arrange by YEAR for better readability
+  arrange(YEAR, STRAT)
+
+# Print the resulting table
+print(strat_by_year_table)
+
+```
+
