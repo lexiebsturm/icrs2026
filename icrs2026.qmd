@@ -4,26 +4,7 @@ format: html
 editor: visual
 ---
 
-## Quarto
-
-Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
-
-## Running Code
-
-When you click the **Render** button a document will be generated that includes both content and the output of embedded code. You can embed code like this:
-
-```{r}
-1 + 1
-```
-
-You can add options to executable code like this
-
-```{r}
-#| echo: false
-2 * 2
-```
-
-The `echo: false` option disables the printing of code (only output is displayed).
+#Set-Up ##Libraries
 
 ```{r Libraries, include=FALSE}
 library(ggplot2)
@@ -46,113 +27,1142 @@ library(gridExtra)
 library(egg)
 library(mgcv)
 library(here)
+
+# Set working directory to the active document's folder
+if (requireNamespace("rstudioapi", quietly = TRUE)) {
+  setwd(dirname(rstudioapi::getActiveDocumentContext()$path))
+}
+
+getwd()
 ```
 
+##Region/Year Set Up
 
 ```{r User Input, include=FALSE}
 
 # Pick Region and Year
 
-select_year <- 2023
+select_year <- 2025
 year_short <- select_year %% 100
 size_bins_years <-  c(  2014, 2018, 2024 )
-select_project <- "NCRMP_DRM"
+select_project <- "NCRMP"
 year_start = 2014
+samp_year <- 2025
 ```
+
+##Publication Theme
+
+```{r Theme Pub, include=FALSE}
+theme_Publication <- function(base_size=14, base_family = 'Arial') {
+  library(ggthemes)
+  
+  (theme_foundation(base_size=base_size, base_family=base_family)
+    + theme(plot.title = element_text(face = "bold",
+                                      size = rel(1.2), hjust = 0.5),
+            text = element_text(),
+            panel.background = element_rect(fill="white", colour = NA),
+            panel.spacing.x = unit(8, "mm"),
+            plot.background = element_rect(fill="white", colour = NA),
+            panel.border = element_rect(colour = "grey50", size = 1),
+            axis.title = element_text(face = "bold",size = rel(1)),
+            axis.title.y = element_text(angle=90,vjust =2),
+            axis.title.x = element_text(vjust = -0.2),
+            axis.text = element_text(),
+            axis.line.x = element_line(colour="grey50", size = 1),
+            axis.line.y = element_line(colour="grey50", size = 1),
+            axis.ticks = element_line(),
+            panel.grid.major = element_line(colour="#f0f0f0"),
+            panel.grid.minor = element_line(colour="#f0f0f0"),
+            legend.key = element_rect(colour = NA),
+            legend.position = "bottom",
+            legend.direction = "horizontal",
+            legend.key.size= unit(0.5, "cm"),
+            legend.margin = margin(0,0,0,0, "cm"),
+            legend.title = element_text(face="italic"),
+            plot.margin=unit(c(10,5,5,5),"mm"),
+            strip.background=element_blank(),
+            strip.text = element_text(face="plain")
+    ))
+  
+}
+```
+
+##Species
+
+```{r pick species, include=FALSE}
+#This needs updating
+
+get_species_list <- function(region){
+species_list <- switch(select_region,
+                    "SEFCRI" = c("Stephanocoenia intersepta", "Siderastrea siderea", "Orbicella faveolata", "Siderastrea radians", "Meandrina meandrites", "Pseudodiploria strigosa", "Porites divaricata", "Solenastrea hyades", "Agaricia lamarcki", "Montastraea cavernosa", "Agaricia agaricites", "Porites astreoides", "Oculina diffusa", "Colpophyllia natans", "Solenastrea bournoni", "Dichocoenia stokesii", "Porites porites", "Pseudodiploria clivosa", "Acropora cervicornis", "Agaricia fragilis", "Diploria labyrinthiformis", "Eusmilia fastigiata", "Orbicella franksi", "Favia fragum", "Madracis decactis", "Porites furcata", "Mycetophyllia aliciae"),
+                    
+                    "FLK" = c("Agaricia agaricites", "Siderastrea radians", "Porites divaricata", "Porites porites", "Helioceris cucullata", "Siderastrea siderea", "Agaricia humilis", "Porites furcata", "Eusmilia fastigiata", "Solenastrea bournoni", "Stephanocoenia intersepta", "Porites astreoides", "Agaricia lamarcki", "Orbicella franksi", "Montastraea cavernosa", "Diploria labyrinthiformis", "Agaricia fragilis", "Orbicella faveolata", "Scolymia cubensis", "Pseudodiploria strigosa", "Porites branneri", "Dichocoenia stokesii", "Solenastrea hyades", "Orbicella annularis", "Colpophyllia natans", "Meandrina meandrites", "Oculina spp", "Madracis decactis", "Mycetophyllia aliciae", "Pseudodiploria clivosa", "Acropora cervicornis"),
+                    
+                    "Tortugas" = c("Agaricia agaricites", "Siderastrea siderea", "Orbicella faveolata", "Orbicella franksi", "Montastraea cavernosa", "Porites divaricata", "Porites porites", "Agaricia fragilis", "Porites furcata", "Pseudodiploria clivosa", "Pseudodiploria strigosa", "Mycetophyllia aliciae", "Siderastrea radians", "Stephanocoenia intersepta", "Agaricia humilis", "Eusmilia fastigiata", "Agaricia lamarcki", "Diploria labyrinthiformis", "Porites astreoides", "Dichocoenia stokesii", "Acropora cervicornis", "Colpophyllia natans", "Solenastrea bournoni", "Madracis decactis", "Meandrina meandrites", "Helioceris cucullata", "Orbicella annularis"),
+                    
+                    "FGB" = c("Agaricia agaricites", "Agaricia fragilis", "Agaricia humilis", "Colpophyllia natans", "Helioceris cucullata", "Madracis auretenra", "Madracis decactis", "Meandrina meandrites", "Montastraea cavernosa", "Mussa angulosa", "Orbicella annularis", "Orbicella faveolata", "Orbicella franksi", "Porites astreoides", "Pseudodiploria strigosa", "Scolymia cubensis", "Siderastrea siderea", "Stephanocoenia intersepta", "Tubastraea coccinea"),
+                    
+                    "PRICO" = c("Acropora cervicornis", "Acropora palmata", "Agaricia agaricites", "Agaricia fragilis", "Agaricia grahamae", "Agaricia humilis", "Agaricia lamarcki", "Agaricia tenuifolia", "Colpophyllia natans", "Dendrogyra cylindrus", "Dichocoenia stokesii", "Diploria labyrinthiformis", "Eusmilia fastigiata", "Favia fragum", "Helioceris cucullata", "Madracis auretenra", "Madracis decactis", "Manicina areolata", "Meandrina danae", "Meandrina jacksoni", "Meandrina meandrites", "Montastraea cavernosa", "Mycetophyllia aliciae", "Mycetophyllia ferox", "Oculina diffusa", "Orbicella annularis", "Orbicella faveolata", "Orbicella franksi", "Porites astreoides", "Porites branneri", "Porites divaricata", "Porites furcata", "Porites porites", "Pseudodiploria clivosa", "Pseudodiploria strigosa", "Scolymia cubensis", "Siderastrea radians", "Siderastrea siderea", "Solenastrea bournoni", "Stephanocoenia intersepta"),
+                    
+                    "STTSTJ" = c("Acropora cervicornis", "Acropora palmata", "Agaricia agaricites", "Agaricia fragilis", "Agaricia grahamae", "Agaricia humilis", "Agaricia lamarcki", "Agaricia tenuifolia", "Colpophyllia natans", "Dendrogyra cylindrus", "Dichocoenia stokesii", "Diploria labyrinthiformis", "Eusmilia fastigiata", "Favia fragum", "Helioceris cucullata", "Isophyllia sinuosa", "Madracis auretenra", "Madracis carmabi", "Madracis decactis", "Madracis formosa", "Manicina areolata", "Meandrina meandrites", "Montastraea cavernosa", "Mycetophyllia aliciae", "Orbicella annularis", "Orbicella faveolata", "Orbicella franksi", "Porites astreoides", "Porites colonensis", "Porites divaricata", "Porites furcata", "Porites porites", "Pseudodiploria clivosa", "Pseudodiploria strigosa", "Siderastrea radians", "Siderastrea siderea", "Solenastrea bournoni", "Stephanocoenia intersepta"),
+                    
+                    "STX" = c("Acropora palmata", "Agaricia agaricites", "Agaricia fragilis", "Agaricia grahamae", "Agaricia humilis", "Agaricia lamarcki", "Agaricia tenuifolia", "Colpophyllia natans", "Dichocoenia stokesii", "Diploria labyrinthiformis", "Eusmilia fastigiata", "Favia fragum", "Helioceris cucullata", "Isophyllastrea rigida", "Isophyllia sinuosa", "Madracis auretenra", "Madracis decactis", "Madracis formosa", "Manicina areolata", "Meandrina meandrites", "Montastraea cavernosa", "Mycetophyllia aliciae", "Orbicella annularis", "Orbicella faveolata", "Orbicella franksi", "Porites astreoides", "Porites branneri", "Porites colonensis", "Porites divaricata", "Porites furcata", "Porites porites", "Pseudodiploria clivosa", "Pseudodiploria strigosa", "Siderastrea radians", "Siderastrea siderea", "Solenastrea bournoni", "Stephanocoenia intersepta")
+  )
+
+}
+
+    
+```
+
+##Region Names
+
+```{r get full name of region, include=FALSE}
+
+# Get the Full Name of the Region
+
+full_name <- function(region) {
+  
+  name <- case_when(
+  region == "SEFCRI" ~ "Southeast Florida",
+  region == "FLK" ~ "Florida Keys",
+  region == "Tortugas" ~ "Dry Tortugas",
+  region == "STX" ~"St. Croix",
+  region == "STTSTJ" ~"St. Thomas & St. John",
+  region == "PRICO" ~"Puerto Rico",
+  region == "FGB" ~"Flower Garden Banks",
+  
+)
+  return(name)
+}
+```
+
+#Benthic Cover ##Benthic Cover Data
 
 ```{r, region benthic cover}
 NCRMP_FGBNMS_2013_24_cover_region
 NCRMP_FLK_2014_24_cover_region
-NCRMP_PRICO_2014_23_cover_region
+NCRMP_PRICO_2014_25_cover_region
 NCRMP_SEFCRI_2014_24_cover_region
-NCRMP_STTSTJ_2013_23_cover_region
-NCRMP_STX_2015_23_cover_region
+NCRMP_STTSTJ_2013_25_cover_region
+NCRMP_STX_2015_25_cover_region
 NCRMP_Tort_2014_24_cover_region
 
-  ramicrusta_plot <- NCRMP_STTSTJ_2013_23_cover_region %>%
-    dplyr::filter(cover_group == "RAMICRUSTA SPP.") %>%
-    # No t-test applied, mirroring the Soft Corals logic
-    mutate(
-      YEAR = as.factor(as.character(YEAR)),
-      facet_label = "Ramicrusta spp.",
-      Type = "Ramicrusta spp.")
+```
 
+```{r, Edits to cover script to look at other groups}
+# Purpose:
+# calculate csv files with percent cover by site at the species and group levels
+# (Adapted for script use—not package export)
+
+NCRMP_calculate_cover <- function(region, project = "NCRMP"){
+
+ ####Get + Clean benthic cover dataa####
+ # Note: Requires 'load_NCRMP_benthic_cover_data' to be available (e.g., loaded via a package)
+ cover_data <- load_NCRMP_benthic_cover_data(region = region, project = project) %>%
+  dplyr::filter(!(region == "FLK" & YEAR == 2020)) %>%
+  dplyr::mutate(LAT_DEGREES = sprintf("%0.4f", LAT_DEGREES),
+         LON_DEGREES = sprintf("%0.4f", LON_DEGREES),
+         PROT = as.factor(PROT))
+
+ ####Calculate Percent Cover####
+ calc_perc_cover <- function(data) {
+  data %>%
+   dplyr::mutate(Percent_Cvr = HARDBOTTOM_P+SOFTBOTTOM_P+RUBBLE_P) %>%
+   dplyr::select(-HARDBOTTOM_P, -SOFTBOTTOM_P, -RUBBLE_P)
+ }
+
+ #### Clean Species Codes ####
+ # Note: Requires 'ncrmp_frrp_sppcodes' to be available
+ ncrmp_frrp_sppcodes2 <- ncrmp_frrp_sppcodes %>%
+  dplyr::select(fl_ncrmp_code, species_name, cover_group) %>%
+  # remove duplicate codes
+  dplyr::distinct(fl_ncrmp_code, species_name, cover_group) %>%
+  dplyr::filter(!fl_ncrmp_code %in% c("ERY CARI", "POF SPE.", "ENCR GORG"), species_name != "Undaria spp") %>%
+  dplyr::mutate(species_name = as.character(species_name)) %>%
+  dplyr::mutate(cover_group = as.character(cover_group)) %>%
+  dplyr::mutate(cover_group = dplyr::case_when(species_name == "Ramicrusta spp" ~ "RAMICRUSTA SPP.",
+                        species_name == "Peysonnellia" ~ "PEYSONNELLIA",
+                        species_name == "Turf Algae Free of Sediment" ~ "TURF ALGAE",
+                        species_name == "Turf Algae with Sediment" ~ "TURF ALGAE",
+                        cover_group == "ALGAE" ~ "MACROALGAE",
+                        TRUE ~ cover_group))
+ cover_group_key <- ncrmp_frrp_sppcodes2
+
+ #### Create site level mean depth data ####
+ depth <- cover_data %>%
+  dplyr::ungroup() %>%
+  dplyr::select(REGION, YEAR, MONTH, DAY, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES, ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT, MIN_DEPTH, MAX_DEPTH) %>%
+  dplyr::distinct(.) %>%
+  dplyr::group_by(REGION, YEAR, MONTH, DAY, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES,ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT) %>%
+  dplyr::summarise(MIN_DEPTH = mean(MIN_DEPTH), MAX_DEPTH = mean(MAX_DEPTH))
+
+
+ #### FL: Calculate percent cover of species by site ####
+ if (project == "NCRMP" && region %in% c("SEFCRI", "FLK", "Tortugas")) {
+  n_stations <- cover_data %>%
+   dplyr::ungroup() %>%
+   dplyr::group_by(REGION, YEAR, MONTH, DAY, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES, ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT) %>%
+   dplyr::summarise(n_stations = length(unique(STATION_NR)))
+
+  cover_species_site <- cover_data %>%
+   calc_perc_cover() %>%
+   dplyr::ungroup() %>%
+   dplyr::group_by(REGION, YEAR, MONTH, DAY, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES,ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT, COVER_CAT_NAME) %>%
+   dplyr::summarise(Percent_Cvr_site_sum = sum(Percent_Cvr)) %>%
+   dplyr::left_join(., n_stations) %>%
+   dplyr::mutate(Percent_Cvr_site = Percent_Cvr_site_sum/n_stations) %>%
+   dplyr::ungroup() %>%
+   dplyr::mutate(Percent_Cvr = Percent_Cvr_site) %>%
+   dplyr::left_join(., depth) %>%
+   dplyr::select(REGION, YEAR, MONTH, DAY, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES, MIN_DEPTH, MAX_DEPTH, ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT, COVER_CAT_NAME, Percent_Cvr)
+ }
+ #### MIR: Calculate percent cover of species by site ####
+ if((project == "MIR" && region == "FLK") || (project == "NCRMP" && region %in% c("STTSTJ", "STX", "PRICO", "FGB"))) {
+
+  cover_species_site <- cover_data %>%
+   calc_perc_cover()%>%
+   dplyr::mutate(PROT = NA) %>%
+   dplyr::select(REGION, YEAR, MONTH, DAY, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES, MIN_DEPTH, MAX_DEPTH, ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT, COVER_CAT_NAME, Percent_Cvr)
+ }
+
+ #### Pivot Wide (fill in miss cats w/ zeros) ####
+ cvr_wide <- tidyr::pivot_wider(
+  cover_species_site,
+  names_from = COVER_CAT_NAME,
+  values_from = Percent_Cvr,
+  values_fill = 0
+ )
+
+ site_keys <- c("REGION", "YEAR", "MONTH", "DAY", "SUB_REGION_NAME", "ADMIN", "PRIMARY_SAMPLE_UNIT", "LAT_DEGREES", "LON_DEGREES", "ANALYSIS_STRATUM", "STRAT", "HABITAT_CD", "PROT", "MIN_DEPTH", "MAX_DEPTH")
+ percent_cover_species <- cvr_wide %>%
+   tidyr::pivot_longer(
+     cols = -c(all_of(site_keys)),
+     names_to = "COVER_CAT_NAME",
+     values_to = "Percent_Cvr") %>%
+  dplyr::filter(COVER_CAT_NAME != '<NA>') %>%
+  dplyr::left_join(.,ncrmp_frrp_sppcodes2 %>% dplyr::rename("COVER_CAT_NAME" = species_name), by = "COVER_CAT_NAME") %>%
+  dplyr::select(REGION, YEAR, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES, MIN_DEPTH, MAX_DEPTH, ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT, COVER_CAT_NAME, cover_group, Percent_Cvr)
+
+
+ #### Calculate percent cover of major biological categories by site ####
+ over_group_site_raw <- cover_data %>%
+  calc_perc_cover()%>%
+  dplyr::left_join(.,ncrmp_frrp_sppcodes2, by = c( "COVER_CAT_CD" = "fl_ncrmp_code")) %>%
+  dplyr::group_by(YEAR, REGION, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, STATION_NR, LAT_DEGREES, LON_DEGREES, ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT, cover_group) %>%
+  dplyr::summarise(Percent_Cvr = sum(Percent_Cvr)) %>%
+  dplyr::ungroup()
+
+
+ #### Reclassify all other certain cats to other or macroalgae (CYANOBACTERIA and HYDROCORALS are separate) ####
+ cover_species_site <- over_group_site_raw %>%
+  dplyr::mutate(cover_group = dplyr::case_when(cover_group == "SUBSTRATE" ~ "OTHER",
+                        # HYDROCORALS line removed from here to keep it separate
+                        cover_group == "OTHER INVERTEBRATES" ~ "OTHER",
+                        cover_group == "SEAGRASSES" ~ "OTHER",
+                        cover_group == "PEYSONNELLIA" ~ "MACROALGAE",
+                        cover_group == "OTHER" ~ "OTHER",
+                        TRUE ~ cover_group))
+
+
+ #### Account for SEFCRI/FLK 2014 & Tortugas 2018 2 transect data - take the transect means ####
+ if(region %in% c("SEFCRI", "FLK", "Tortugas")){
+
+  cover_group_site_averaged <- cover_species_site %>%
+   dplyr::group_by(YEAR, REGION, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, STATION_NR, LAT_DEGREES, LON_DEGREES, ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT, cover_group) %>%
+   dplyr::summarise(Percent_Cvr = sum(Percent_Cvr)) %>%
+   dplyr::ungroup() %>%
+   dplyr::group_by(YEAR, REGION, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES, ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT, cover_group) %>%
+   dplyr::summarise(Percent_Cvr_sum = sum(Percent_Cvr)) %>%
+   dplyr::left_join(., n_stations) %>%
+   dplyr::mutate(Percent_Cvr = Percent_Cvr_sum/n_stations) %>%
+   dplyr::select(-Percent_Cvr_sum, -n_stations) %>%
+   dplyr::ungroup()
+
+ } else{ #regions not in florida
+  cover_group_site_averaged <- cover_species_site %>%
+   dplyr::group_by(YEAR, REGION, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES, ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT, cover_group) %>%
+   dplyr::summarise(Percent_Cvr = sum(Percent_Cvr)) %>%
+   dplyr::ungroup()
+ }
+
+
+ #### Add in cover groups that are missing from certain sites ####
+ # Added "HYDROCORALS" to this list explicitly
+ groupsOfInterest <- c("CCA", "CYANOBACTERIA", "HARD CORALS", "MACROALGAE", "OTHER", "SOFT CORALS", "SPONGES", "TURF ALGAE", "RAMICRUSTA SPP.", "HYDROCORALS")
+
+ #### make unique sites df ####
+ if(project == "NCRMP" & region %in% c("FLK", "SEFCRI", "Tortugas")){
+  allsites <- unique(cover_group_site_averaged[, c("YEAR", "REGION", "SUB_REGION_NAME", 'ADMIN', "PRIMARY_SAMPLE_UNIT", "MONTH", "DAY",
+                "LAT_DEGREES", "LON_DEGREES", "ANALYSIS_STRATUM", "STRAT", "HABITAT_CD", "PROT")])
+ } else{
+  allsites <- unique(cover_group_site_averaged[, c("YEAR", "REGION", "SUB_REGION_NAME", 'ADMIN', "PRIMARY_SAMPLE_UNIT",
+                "LAT_DEGREES", "LON_DEGREES", "ANALYSIS_STRATUM", "STRAT", "HABITAT_CD", "PROT")])
+ }
+
+ #### add missing groups to data ####
+ groupsOfInterest2 <- data.frame(cover_group = groupsOfInterest, x = 1)
+ cover_group_site_complete <- allsites %>%
+  dplyr::mutate(x = 1) %>%
+  dplyr::full_join(., groupsOfInterest2) %>%
+  dplyr::full_join(., cover_group_site_averaged) %>%
+  dplyr::mutate(Percent_Cvr = case_when(is.na(Percent_Cvr) ~ 0, TRUE ~ Percent_Cvr)) %>%
+  dplyr::mutate(n = dplyr::case_when(Percent_Cvr > 0 ~ 1, TRUE ~ 0)) %>%
+  # add site-averaged depth (only an average for FL 2014 data)
+  dplyr::left_join(., depth) %>%
+  dplyr::select(-x)
+
+ percent_cover_site <- cover_group_site_complete %>%
+  dplyr::select(REGION, YEAR, SUB_REGION_NAME, ADMIN, PRIMARY_SAMPLE_UNIT, LAT_DEGREES, LON_DEGREES,MIN_DEPTH, MAX_DEPTH, ANALYSIS_STRATUM, STRAT, HABITAT_CD, PROT, cover_group, Percent_Cvr, n)
+
+ #### cover check site ####
+ cover_check_site <- percent_cover_site %>%
+  dplyr::group_by(REGION, YEAR, PRIMARY_SAMPLE_UNIT, STRAT) %>%
+  dplyr::summarise(Cover = sum(Percent_Cvr))
+
+ #### call LPI weighting function ####
+ # Note: Requires 'NCRMP_make_weighted_LPI_data' to be available
+ lpi_data <- NCRMP_make_weighted_LPI_data(inputdata = cover_group_site_complete, region = region, project = project)
+ list2env(lpi_data, envir = .GlobalEnv)
+
+
+ #### Check your Domain totals - they should equal about 100 ####
+ Domain_check <- Domain_est %>%
+  dplyr::group_by(REGION, YEAR) %>%
+  dplyr::summarise(Whole_pie = sum(avCvr))
+
+ ####Output Dataframes####
+ output <- list(
+  "percent_cover_site" = percent_cover_site, # Site-level cover by group
+  "cover_strata" = cover_strata,             # Strata mean cover by group
+  "Domain_est" = Domain_est                  # Weighted regional mean cover by group
+ )
+ return(output)
+}
+
+# Define the mapping between region code and the target dataframe name
+region_map <- c(
+  "FGB" = "NCRMP_FGBNMS_2013_24_cover_region",
+  "FLK" = "NCRMP_FLK_2014_24_cover_region",
+  "PRICO" = "NCRMP_PRICO_2014_25_cover_region",
+  "SEFCRI" = "NCRMP_SEFCRI_2014_24_cover_region",
+  "STTSTJ" = "NCRMP_STTSTJ_2013_25_cover_region",
+  "STX" = "NCRMP_STX_2015_25_cover_region",
+  "Tortugas" = "NCRMP_Tort_2014_24_cover_region"
+)
+
+# Loop through the regions, run the calculation, and update the dataframes
+for (region_code in names(region_map)) {
   
-     # Combine coral and macroalgae plots into one dataset
-  combined_plot <- combined_plot %>%
-    ggplot(aes(x = YEAR, y = avCvr,
-               group = Type,
-               color = Type   # Color by cover type (Coral or Macroalgae
-              )) +
-    geom_point(size = 2) +
-    geom_line(linewidth = 1) +
-    geom_errorbar(aes(
-      ymin = avCvr - SE,
-      ymax = avCvr + SE
-    ), width = .1) +
-    # geom_text(aes(label = Label),
-    #           vjust = -1,
-    #           size = 5,
-    #           color = "black",
-    #           fontface = "bold",
-    #           check_overlap = TRUE) +
-    labs(x = "Year",
-         y = "Cover (%)",
-         title = full_name(region)) +
-    scale_x_discrete( breaks = seq(year_start, samp_year, by = 2))+
-       scale_color_manual(
-      # Updated values to include a color for 'Ramicrusta spp.'
-      values = c('Hard Corals' = '#FF7F50',
-                 'Macroalgae' = '#26BA41',
-                 'Soft Corals' = 'darkorchid',
-                 'Ramicrusta spp.' = 'darkgoldenrod'), # NEW COLOR ADDED
-      labels = c('Hard Corals', 'Macroalgae', 'Soft Corals', 'Ramicrusta spp.')
-    ) +
-    theme_Publication(base_size = 20) +
-   theme(
+  cat(paste("Calculating cover for:", region_code, "...\n"))
+  
+  calculated_data <- tryCatch({
+    NCRMP_calculate_cover(region = region_code)
+  }, error = function(e) {
+    warning(paste("Error running NCRMP_calculate_cover for", region_code, ":", e$message))
+    return(NULL)
+  })
+  
+  if (!is.null(calculated_data)) {
+    new_cover_data <- calculated_data$Domain_est
+    
+    dataframe_name <- region_map[region_code]
+    assign(dataframe_name, new_cover_data, envir = .GlobalEnv)
+    
+    cat(paste("Successfully updated", dataframe_name, "with HYDROCORALS & CYANOBACTERIA data.\n"))
+  }
+}
+
+# Cleanup
+rm(region_map, region_code, calculated_data, new_cover_data, dataframe_name)
+
+```
+
+```{r, all region}
+# Define the desired order for the full region names
+desired_order <- c(
+  "Southeast Florida",
+  "Florida Keys",
+  "Dry Tortugas",
+  "Puerto Rico",
+  "St. Thomas & St. John",
+  "St. Croix",
+  "Flower Garden Banks"
+)
+
+# Combine all the cover dataframes
+all_cover_data <- list(
+  NCRMP_SEFCRI_2014_24_cover_region %>% mutate(Region_Code = "SEFCRI"),
+  NCRMP_FLK_2014_24_cover_region %>% mutate(Region_Code = "FLK"),
+  NCRMP_Tort_2014_24_cover_region %>% mutate(Region_Code = "Tortugas"),
+  NCRMP_PRICO_2014_25_cover_region %>% mutate(Region_Code = "PRICO"),
+  NCRMP_STTSTJ_2013_25_cover_region %>% mutate(Region_Code = "STTSTJ"),
+  NCRMP_STX_2015_25_cover_region %>% mutate(Region_Code = "STX"),
+  NCRMP_FGBNMS_2013_24_cover_region %>% mutate(Region_Code = "FGB")
+) %>%
+  # Combine all the dataframes into a single one
+  bind_rows() %>%
+  # Create the full Region Name and set the factor levels
+  mutate(
+    # Use the full_name function (defined in your original code)
+    Region_Name = full_name(Region_Code),
+    # Now set the factor levels for ordering in the plot
+    Region_Name = factor(Region_Name, levels = desired_order)
+  )
+
+# The 'all_cover_data' now contains all regions, all cover groups,
+# and the Region_Name column is ready for ordered faceting.
+
+```
+
+## Find Most Abundant Cover Group per Region/Year
+
+```{r, most abundant group}
+most_abundant_groups <- all_cover_data %>%
+  # 1. Group the data by each region and sampling year
+  dplyr::group_by(Region_Name, YEAR) %>%
+  
+  # 2. Extract the row containing the maximum average cover value per group
+  # (Using slice_max handles ties if they ever occur)
+  dplyr::slice_max(order_by = avCvr, n = 1, with_ties = FALSE) %>%
+  
+  # 3. Clean up the output to only show the key tracking columns
+  dplyr::select(Region_Name, YEAR, Top_Cover_Group = cover_group, Max_Mean_Cover = avCvr, SE) %>%
+  
+  # 4. Order logically by region name and timeline
+  dplyr::arrange(Region_Name, YEAR) %>%
+  dplyr::ungroup()
+
+# Print the resulting dataframe to the console/document
+print(most_abundant_groups)
+
+# Optional: Export this summary table to a clean CSV in your figs or data folder
+# write.csv(most_abundant_groups, file = here("figs", "most_abundant_cover_groups.csv"), row.names = FALSE)
+
+```
+
+##Hard Corals Plot
+
+```{r, coral}
+
+# 1. Clean the main data FIRST so global factor levels are completely isolated per region
+hard_coral_cover_data <- all_cover_data %>%
+  dplyr::filter(cover_group == "HARD CORALS") %>%
+  dplyr::filter(!is.na(avCvr)) %>%
+  # Convert to character first to destroy old global factor links, then build individual factors
+  dplyr::mutate(
+    YEAR_char = as.character(YEAR),
+    Type = "Hard Corals"
+  )
+
+# 2. Build the dummy datasets dynamically by pulling a valid active year row for EACH region.
+# This ensures the invisible anchors align ONLY with a year that actually exists in that panel.
+dummy_base <- hard_coral_cover_data %>%
+  dplyr::group_by(Region_Name) %>%
+  dplyr::slice(1) %>% # Grabs the first real tracking year row for each region (e.g. 2014 or 2015)
+  dplyr::ungroup()
+
+# Create max bounds anchor mapping (10% max for all except Flower Garden Banks)
+blank_data_max <- dummy_base %>%
+  dplyr::mutate(avCvr = ifelse(Region_Name == "Flower Garden Banks", NA, 10))
+
+# Create min floor anchor mapping (0% min for all)
+blank_data_min <- dummy_base %>%
+  dplyr::mutate(avCvr = 0)
+
+# 3. Create the final plot using the clean character strings on the x-axis
+hard_corals_plot_all_regions <- hard_coral_cover_data %>%
+  ggplot(aes(
+    x = YEAR_char, # Using character values allows free scales to clip tightly
+    y = avCvr,
+    group = Type, 
+    color = Type
+  )) +
+  geom_blank(data = blank_data_max) +
+  geom_blank(data = blank_data_min) +
+  geom_point(size = 3) +
+  geom_line(linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = avCvr - SE,
+    ymax = avCvr + SE
+  ), width = .1, linewidth = 0.8) +
+  
+  # Scales = "free" now accurately forces panels to clip to their exact data spans
+  facet_wrap(~Region_Name, scales = "free") +
+  
+  labs(
+    x = NULL,         
+    y = "Cover (%)",  
+    title = NULL      
+  ) +
+  scale_color_manual(
+    values = c('Hard Corals' = '#F88379'), 
+    labels = c('Hard Corals')
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
+    strip.text = element_text(face = "bold", size = 18),
+    axis.text.x = element_text(angle = 45, hjust = 1), 
+    legend.position = "none"                           
+  )
+
+# Print the final combined plot
+print(hard_corals_plot_all_regions)
+
+# Export the plot to your figs folder
+ggsave(
+  filename = "hard_corals_plot_all_regions.png",
+  plot = hard_corals_plot_all_regions,
+  path = here("figs"), 
+  width = 12, 
+  height = 8, 
+  dpi = 300
+)
+```
+
+##Ramicrusta Plot
+
+```{r, rami}
+# Create a list of the dataframes, using get() to retrieve them by name
+# We also add a 'Region_Code' column during binding
+rami_cover_data <- all_cover_data %>%
+  # Filter for only the Ramicrusta data
+  dplyr::filter(cover_group == "RAMICRUSTA SPP.") %>%
+  # Apply formatting for the plot
+  mutate(
+    YEAR = as.factor(as.character(YEAR)),
+    Type = "Ramicrusta spp."
+    # **DO NOT** re-run Region_Name = full_name(Region_Code)
+    # The Region_Name factor with the correct order is already inherited from all_cover_data
+  )
+
+# Create the plot using all data and facet by Region_Name
+ramicrusta_plot_all_regions <- rami_cover_data %>%
+  ggplot(aes(
+    x = YEAR,
+    y = avCvr,
+    group = Type, # Grouping is still necessary for the line
+    color = Type
+  )) +
+  geom_point(size = 3) +
+  geom_line(linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = avCvr - SE,
+    ymax = avCvr + SE
+  ), width = .1, linewidth = 0.8) +
+  
+  # Use facet_wrap to create a separate plot for each region
+  # It will use the ordered factor levels from rami_cover_data
+  facet_wrap(~Region_Name, scales = "free_x") +
+  
+  labs(
+    x = "Year",
+    y = "Cover (%)",
+    title = "Ramicrusta spp. Cover Over Time by Region" # General title
+  ) +
+  scale_color_manual(
+    values = c('Ramicrusta spp.' = 'darkgoldenrod'),
+    labels = c('Ramicrusta spp.')
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
     strip.text = element_text(face = "bold", size = 18),
     legend.position = "bottom",
     legend.direction = "horizontal",
     legend.key.size = unit(1.2, "cm"),
-    legend.margin = margin(0, 0, 0, 0, "cm"), 
+    legend.margin = margin(0, 0, 0, 0, "cm"),
     legend.text = element_text(size = 18),
     legend.background = element_blank(),
     legend.title = element_blank()
   ) +
-      # Improve legend for color
-  guides(color = guide_legend(override.aes = list(size = 4))) 
+  guides(color = guide_legend(override.aes = list(size = 4)))
 
-  #Conditional statement for the fact that tortugas only has a 2021 suvey year
-if(region == "Tortugas"){ 
-  combined_plot <- combined_plot +
-      scale_x_discrete(breaks = c(2014,2016,2018, 2021,2022,2024))
-      }
-  
-  return(combined_plot)
-  
-}
+# Print the final combined plot
+print(ramicrusta_plot_all_regions)
 
-stx_plot <-cover_plot("STX", select_year)
-ggsave("stx_plot.png", plot = flk_plot, width = 10, height = 7, dpi = 300)
+# This finds the file relative to your project root, regardless of your current wd
+ggsave(
+  filename = "ramicrusta_plot_all_regions.png",
+  plot = ramicrusta_plot_all_regions,
+  path = here("figs"), 
+  width = 12, height = 8, dpi = 300
+)
+```
+
+##CCA Plot
+
+```{r, cca}
+CCA_plot_data <- all_cover_data %>%
+  filter(cover_group == "CCA") %>%
+  mutate(
+    YEAR = as.factor(as.character(YEAR)),
+    Type = "CCA"
+    # DO NOT overwrite Region_Name, it is already ordered
+  )
+
+# Create the plot using all data and facet by Region_Name
+CCA_plot_all_regions <- CCA_plot_data %>%
+  ggplot(aes(
+    x = YEAR,
+    y = avCvr,
+    group = Type, 
+    color = Type
+  )) +
+  geom_point(size = 3) +
+  geom_line(linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = avCvr - SE,
+    ymax = avCvr + SE
+  ), width = .1, linewidth = 0.8) +
+  
+  # The factor levels in Region_Name ensure the desired order
+  facet_wrap(~Region_Name, scales = "free_x") +
+  
+  labs(
+    x = "Year",
+    y = "Cover (%)",
+    title = "CCA Cover Over Time by Region"
+  ) +
+  scale_color_manual(
+    values = c('CCA' = 'pink'),
+    labels = c('CCA')
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
+    strip.text = element_text(face = "bold", size = 18),
+    legend.position = "bottom",
+    legend.direction = "horizontal",
+    legend.key.size = unit(1.2, "cm"),
+    legend.margin = margin(0, 0, 0, 0, "cm"),
+    legend.text = element_text(size = 18),
+    legend.background = element_blank(),
+    legend.title = element_blank()
+  ) +
+  guides(color = guide_legend(override.aes = list(size = 4)))
+
+# Print the final combined plot
+print(CCA_plot_all_regions)
+```
+
+##Sponge Plot
+
+```{r, sponges}
+SPONGES_plot_data <- all_cover_data %>%
+  dplyr::filter(cover_group == "SPONGES") %>% 
+  dplyr::filter(!is.na(avCvr)) %>%
+  dplyr::mutate(
+    YEAR_char = as.character(YEAR), # Ensures tight x-axis wrapping per region
+    Type = "SPONGES" 
+  )
+
+# Create the plot using all data and facet by Region_Name
+SPONGES_plot_all_regions <- SPONGES_plot_data %>%
+  ggplot(aes(
+    x = YEAR_char,
+    y = avCvr,
+    group = Type, 
+    color = Type
+  )) + 
+  geom_point(size = 3) + 
+  geom_line(linewidth = 1.2) + 
+  geom_errorbar(aes(
+    ymin = avCvr - SE,
+    ymax = avCvr + SE
+  ), width = .1, linewidth = 0.8) +
+  
+  # Scales = "free" handles independent timeline truncation and custom max spans
+  facet_wrap(~Region_Name, scales = "free") + 
+  
+  # Anchors the bottom of the y-axis strictly at 0%
+  expand_limits(y = 0) + 
+  
+  labs(
+    x = NULL,         # Removes the "YEAR" label
+    y = "Cover (%)",  # Keeps the y-axis cover label [cite: 42]
+    title = NULL      # Removes the top main title
+  ) +
+  scale_color_manual(
+    values = c('SPONGES' = 'orange'), 
+    labels = c('Sponges') 
+  ) +
+  theme_Publication(base_size = 20) + 
+  theme(
+    strip.text = element_text(face = "bold", size = 18), 
+    axis.text.x = element_text(angle = 45, hjust = 1), # Tilts x-axis labels 45 degrees
+    legend.position = "none"                           # Removes redundant legend
+  )
+
+# Print the final combined plot
+print(SPONGES_plot_all_regions)
+
+# Export the plot to your figs folder
+ggsave(
+  filename = "sponges_plot_all_regions.png",
+  plot = SPONGES_plot_all_regions,
+  path = here("figs"), 
+  width = 12, 
+  height = 8, 
+  dpi = 300
+)
+```
+
+##Soft Coral Plot
+
+```{r, SOFT CORALS}
+SOFT_CORALS_plot_data <- all_cover_data %>%
+  dplyr::filter(cover_group == "SOFT CORALS") %>%
+  dplyr::filter(!is.na(avCvr)) %>%
+  dplyr::mutate(
+    YEAR_char = as.character(YEAR),
+    Type = "Gorgonians"
+  )
+
+# Create the plot with a fixed y-axis limit for all panels
+SOFT_CORALS_plot_all_regions <- SOFT_CORALS_plot_data %>%
+  ggplot(aes(
+    x = YEAR_char, 
+    y = avCvr,
+    group = Type, 
+    color = Type
+  )) +
+  geom_point(size = 3) +
+  geom_line(linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = avCvr - SE,
+    ymax = avCvr + SE
+  ), width = .1, linewidth = 0.8) +
+  
+  # Keep free_x so regional timelines clip perfectly, but lock the y-axis
+  facet_wrap(~Region_Name, scales = "free_x") +
+  
+  # Strictly forces a uniform 0 to 10% scale across every single facet
+  scale_y_continuous(limits = c(0, 10)) + 
+  
+  labs(
+    x = NULL,         
+    y = "Cover (%)",  
+    title = NULL      
+  ) +
+  scale_color_manual(
+    values = c('Gorgonians' = 'purple'), 
+    labels = c('Gorgonians')
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
+    strip.text = element_text(face = "bold", size = 18),
+    axis.text.x = element_text(angle = 45, hjust = 1), 
+    legend.position = "none"                           
+  )
+
+# Print the final combined plot
+print(SOFT_CORALS_plot_all_regions)
+
+ggsave(
+   filename = "gorgonians_plot_all_regions.png",
+   plot = SOFT_CORALS_plot_all_regions,
+   path = here("figs"), 
+   width = 12, height = 8, dpi = 300
+ )
+```
+
+##Turf Algae Plot
+
+```{r, TURF ALGAE}
+TURF_ALGAE_plot_data <- all_cover_data %>%
+  # Filter for the new cover group: TURF ALGAE
+  dplyr::filter(cover_group == "TURF ALGAE") %>%
+  dplyr::filter(!is.na(avCvr)) %>%
+  dplyr::mutate(
+    YEAR_char = as.character(YEAR), # Keeps timeline axes tightly cropped per region
+    Type = "TURF ALGAE"
+  )
+
+# Create the plot using all data and facet by Region_Name
+TURF_ALGAE_plot_all_regions <- TURF_ALGAE_plot_data %>%
+  ggplot(aes(
+    x = YEAR_char,
+    y = avCvr,
+    group = Type, 
+    color = Type
+  )) +
+  geom_point(size = 3) +
+  geom_line(linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = avCvr - SE,
+    ymax = avCvr + SE
+  ), width = .1, linewidth = 0.8) +
+  
+  # Scales = "free" lets the panels expand completely independently 
+  facet_wrap(~Region_Name, scales = "free") +
+  
+  # CRITICAL UPDATE: Forces the y-axis baseline to 0 for all panels, leaving max free
+  expand_limits(y = 0) + 
+  
+  labs(
+    x = NULL,         # Removes the "YEAR" label
+    y = "Cover (%)",  # Keeps the y-axis cover label
+    title = NULL      # Removes the top main title
+  ) +
+  scale_color_manual(
+    values = c('TURF ALGAE' = 'darkgreen'),
+    labels = c('Turf Algae')
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
+    strip.text = element_text(face = "bold", size = 18),
+    axis.text.x = element_text(angle = 45, hjust = 1), # Tilts x-axis text 45 degrees
+    legend.position = "none"                           # Removes redundant legend
+  )
+
+# Print the final combined plot
+print(TURF_ALGAE_plot_all_regions)
+
+# Export the plot to your figs folder
+ggsave(
+  filename = "turf_algae_plot_all_regions.png",
+  plot = TURF_ALGAE_plot_all_regions,
+  path = here("figs"), 
+  width = 12, 
+  height = 8, 
+  dpi = 300
+)
+```
+
+```{r, CYANOBACTERIA}
+CYANOBACTERIA_plot_data <- all_cover_data %>%
+  # Filter for the new cover group: CYANOBACTERIA
+  dplyr::filter(cover_group == "CYANOBACTERIA") %>%
+  dplyr::filter(!is.na(avCvr)) %>%
+  dplyr::mutate(
+    YEAR_char = as.character(YEAR), # Ensures tight x-axis wrapping per region
+    Type = "CYANOBACTERIA"
+  )
+
+# Create the plot using all data and facet by Region_Name
+CYANOBACTERIA_plot_all_regions <- CYANOBACTERIA_plot_data %>%
+  ggplot(aes(
+    x = YEAR_char,
+    y = avCvr,
+    group = Type, 
+    color = Type
+  )) +
+  geom_point(size = 3) +
+  geom_line(linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = avCvr - SE,
+    ymax = avCvr + SE
+  ), width = .1, linewidth = 0.8) +
+  
+  # Scales = "free" handles independent timeline truncation and custom max spans
+  facet_wrap(~Region_Name, scales = "free") +
+  
+  # Anchors the bottom of the y-axis strictly at 0%
+  expand_limits(y = 0) + 
+  
+  labs(
+    x = NULL,         # Removes the "YEAR" label
+    y = "Cover (%)",  # Keeps the y-axis cover label
+    title = NULL      # Removes the top main title
+  ) +
+  scale_color_manual(
+    values = c('CYANOBACTERIA' = 'darkcyan'),
+    labels = c('Cyanobacteria')
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
+    strip.text = element_text(face = "bold", size = 18),
+    axis.text.x = element_text(angle = 45, hjust = 1), # Tilts x-axis labels 45 degrees
+    legend.position = "none"                           # Removes redundant legend
+  )
+
+# Print the final combined plot
+print(CYANOBACTERIA_plot_all_regions)
+
+# Export the plot to your figs folder
+ggsave(
+  filename = "cyanobacteria_plot_all_regions.png",
+  plot = CYANOBACTERIA_plot_all_regions,
+  path = here("figs"), 
+  width = 12, 
+  height = 8, 
+  dpi = 300
+)
 
 ```
 
+##Macroalgae Plot
 
-```{r, practice}
-# Define the years you are interested in
-target_years <- c(2022, 2023, 2024)
+```{r, MACROALGAE clean plot}
+MACROALGAE_plot_data <- all_cover_data %>%
+  # Filter for the macroalgae cover group
+  dplyr::filter(cover_group == "MACROALGAE") %>%
+  dplyr::filter(!is.na(avCvr)) %>%
+  dplyr::mutate(
+    YEAR_char = as.character(YEAR), # Ensures tight x-axis wrapping per region
+    Type = "MACROALGAE"
+  )
 
-# Use dplyr to filter and find the distinct combinations of YEAR and STRAT
-strat_by_year_table <- NCRMP_DRM_Tort_2014_24_invert_den_site %>%
-  # 1. Filter rows for the target years
-  filter(YEAR %in% target_years) %>%
-  # 2. Select only the distinct combinations of YEAR and STRAT
-  distinct(YEAR, STRAT) %>%
-  # 3. (Optional but helpful) Arrange by YEAR for better readability
-  arrange(YEAR, STRAT)
+# Create the plot using all data and facet by Region_Name
+MACROALGAE_plot_all_regions <- MACROALGAE_plot_data %>%
+  ggplot(aes(
+    x = YEAR_char,
+    y = avCvr,
+    group = Type, 
+    color = Type
+  )) +
+  geom_point(size = 3) +
+  geom_line(linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = avCvr - SE,
+    ymax = avCvr + SE
+  ), width = .1, linewidth = 0.8) +
+  
+  # Scales = "free" handles independent timeline truncation and custom max spans
+  facet_wrap(~Region_Name, scales = "free") +
+  
+  # Anchors the bottom of the y-axis strictly at 0%
+  expand_limits(y = 0) + 
+  
+  labs(
+    x = NULL,         # Removes the "YEAR" label
+    y = "Cover (%)",  # Keeps the y-axis cover label
+    title = NULL      # Removes the top main title
+  ) +
+  scale_color_manual(
+    values = c('MACROALGAE' = 'chartreuse4'), # A distinct macroalgae green hex/name
+    labels = c('Macroalgae')
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
+    strip.text = element_text(face = "bold", size = 18),
+    axis.text.x = element_text(angle = 45, hjust = 1), # Tilts x-axis labels 45 degrees
+    legend.position = "none"                           # Removes redundant legend
+  )
 
-# Print the resulting table
-print(strat_by_year_table)
+# Print the final combined plot
+print(MACROALGAE_plot_all_regions)
 
+# Export the plot to your figs folder
+ggsave(
+  filename = "macroalgae_plot_all_regions.png",
+  plot = MACROALGAE_plot_all_regions,
+  path = here("figs"), 
+  width = 12, 
+  height = 8, 
+  dpi = 300
+)
 ```
 
+##Millepora Plot
+
+```{r, HYDROCORALS clean plot}
+hydrocorals_plot_data <- all_cover_data %>%
+  # Filter for the hydrocorals cover group
+  dplyr::filter(cover_group == "HYDROCORALS") %>%
+  dplyr::filter(!is.na(avCvr)) %>%
+  dplyr::mutate(
+    YEAR_char = as.character(YEAR), # Ensures tight x-axis wrapping per region
+    Type = "HYDROCORALS"
+  )
+
+# Create the plot using all data and facet by Region_Name
+hydrocorals_plot_all_regions <- hydrocorals_plot_data %>%
+  ggplot(aes(
+    x = YEAR_char,
+    y = avCvr,
+    group = Type, 
+    color = Type
+  )) +
+  geom_point(size = 3) +
+  geom_line(linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = avCvr - SE,
+    ymax = avCvr + SE
+  ), width = .1, linewidth = 0.8) +
+  
+  # Scales = "free" handles independent timeline truncation and custom max spans
+  facet_wrap(~Region_Name, scales = "free") +
+  
+  # Anchors the bottom of the y-axis strictly at 0%
+  expand_limits(y = 0) + 
+  
+  labs(
+    x = NULL,         # Removes the "YEAR" label
+    y = "Cover (%)",  # Keeps the y-axis cover label
+    title = NULL      # Removes the top main title
+  ) +
+  scale_color_manual(
+    values = c('HYDROCORALS' = 'firebrick3'), # Firebrick red for a distinct fire coral/hydrocoral look
+    labels = c('Hydrocorals')
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
+    strip.text = element_text(face = "bold", size = 18),
+    axis.text.x = element_text(angle = 45, hjust = 1), # Tilts x-axis labels 45 degrees
+    legend.position = "none"                           # Removes redundant legend
+  )
+
+# Print the final combined plot
+print(hydrocorals_plot_all_regions)
+
+# Export the plot to your figs folder
+ggsave(
+  filename = "hydrocorals_plot_all_regions.png",
+  plot = hydrocorals_plot_all_regions,
+  path = here("figs"), 
+  width = 12, 
+  height = 8, 
+  dpi = 300
+)
+```
+
+#Rugosity and Depth
+###Function to calculate invert, density:
+```{r, invert. dens}
+# ==============================================================================
+# ## Invertebrate Regional Density Plotting Module
+# ==============================================================================
+
+# 1. Clean data and apply ordering matching the desired benthic cover layouts
+desired_order <- c(
+  "Southeast Florida",
+  "Florida Keys",
+  "Dry Tortugas",
+  "Puerto Rico",
+  "St. Thomas & St. John",
+  "St. Croix",
+  "Flower Garden Banks"
+)
+
+plot_ready_density_data <- all_regional_densities %>%
+  dplyr::mutate(
+    Region_Name = case_when(
+      REGION == "SEFCRI" ~ "Southeast Florida",
+      REGION == "FLK" ~ "Florida Keys",
+      REGION == "Tortugas" ~ "Dry Tortugas",
+      REGION == "STX" ~ "St. Croix",
+      REGION == "STTSTJ" ~ "St. Thomas & St. John",
+      REGION == "PRICO" ~ "Puerto Rico",
+      REGION == "FGB" ~ "Flower Garden Banks"
+    ),
+    Region_Name = factor(Region_Name, levels = desired_order),
+    YEAR_char = as.character(YEAR) # Forces timelines to wrap tightly per panel
+  )
+
+# ------------------------------------------------------------------------------
+# ## DIADEMA DENSITY PLOT (Black) - Fixed Y-Axis Across Facets
+# ------------------------------------------------------------------------------
+diadema_plot_all_regions <- plot_ready_density_data %>%
+  dplyr::filter(!is.na(diadema_avDen)) %>%
+  ggplot(aes(x = YEAR_char, y = diadema_avDen, group = REGION)) +
+  geom_point(color = "black", size = 3) +
+  geom_line(color = "black", linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = pmax(0, diadema_avDen - diadema_std), # Floor errors at 0
+    ymax = diadema_avDen + diadema_std
+  ), width = .1, linewidth = 0.8, color = "black") +
+  # Fixed Y-axis scale across all panels
+  facet_wrap(~Region_Name, scales = "free_x") +
+  expand_limits(y = 0) + 
+  labs(
+    x = NULL,
+    y = "Mean Density (indiv / m²)",
+    title = NULL
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
+    strip.text = element_text(face = "bold", size = 18),
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    legend.position = "none"
+  )
+
+print(diadema_plot_all_regions)
+
+# ------------------------------------------------------------------------------
+# ## LOBSTER DENSITY PLOT (Saddle Brown) - Fixed Y-Axis Across Facets
+# ------------------------------------------------------------------------------
+lobster_plot_all_regions <- plot_ready_density_data %>%
+  dplyr::filter(!is.na(lobster_avDen)) %>%
+  ggplot(aes(x = YEAR_char, y = lobster_avDen, group = REGION)) +
+  geom_point(color = "saddlebrown", size = 3) +
+  geom_line(color = "saddlebrown", linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = pmax(0, lobster_avDen - lobster_std),
+    ymax = lobster_avDen + lobster_std
+  ), width = .1, linewidth = 0.8, color = "saddlebrown") +
+  # Fixed Y-axis scale across all panels
+  facet_wrap(~Region_Name, scales = "free_x") +
+  expand_limits(y = 0) + 
+  labs(
+    x = NULL,
+    y = "Mean Density (indiv / m²)",
+    title = NULL
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
+    strip.text = element_text(face = "bold", size = 18),
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    legend.position = "none"
+  )
+
+print(lobster_plot_all_regions)
+
+# ------------------------------------------------------------------------------
+# ## CONCH DENSITY PLOT (Light Pink) - Fixed Y-Axis Across Facets
+# ------------------------------------------------------------------------------
+conch_plot_all_regions <- plot_ready_density_data %>%
+  dplyr::filter(!is.na(conch_avDen)) %>%
+  ggplot(aes(x = YEAR_char, y = conch_avDen, group = REGION)) +
+  geom_point(color = "lightpink", size = 3) +
+  geom_line(color = "lightpink", linewidth = 1.2) +
+  geom_errorbar(aes(
+    ymin = pmax(0, conch_avDen - conch_std),
+    ymax = conch_avDen + conch_std
+  ), width = .1, linewidth = 0.8, color = "lightpink") +
+  # Fixed Y-axis scale across all panels
+  facet_wrap(~Region_Name, scales = "free_x") +
+  expand_limits(y = 0) + 
+  labs(
+    x = NULL,
+    y = "Mean Density (indiv / m²)",
+    title = NULL
+  ) +
+  theme_Publication(base_size = 20) +
+  theme(
+    strip.text = element_text(face = "bold", size = 18),
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    legend.position = "none"
+  )
+
+print(conch_plot_all_regions)
+
+# ==============================================================================
+# ## EXPORT PIPELINE: SAVE INVERTEBRATE PLOTS TO FIG FOLDER
+# ==============================================================================
+
+ggsave(
+  filename = "diadema_density_all_regions.png",
+  plot = diadema_plot_all_regions,
+  path = here("figs"), 
+  width = 12, 
+  height = 8, 
+  dpi = 300
+)
+
+ggsave(
+  filename = "lobster_density_all_regions.png",
+  plot = lobster_plot_all_regions,
+  path = here("figs"), 
+  width = 12, 
+  height = 8, 
+  dpi = 300
+)
+
+ggsave(
+  filename = "conch_density_all_regions.png",
+  plot = conch_plot_all_regions,
+  path = here("figs"), 
+  width = 12, 
+  height = 8, 
+  dpi = 300
+)
+```
