@@ -4,7 +4,8 @@ format: html
 editor: visual
 ---
 
-#Set-Up ##Libraries
+#Set-Up 
+##Libraries
 
 ```{r Libraries, include=FALSE}
 library(ggplot2)
